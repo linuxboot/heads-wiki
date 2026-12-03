@@ -52,6 +52,8 @@ Operating Systems
 
 We assume you want to run something other than heads on your system.  The installation procedure could vary greatly depending on which distro you choose, which version of that distro, and if you are encrypting various partitions.  See [Operating System]({{ site.baseurl }}/InstallingOS/) for help.
 
+For a documented Qubes setup with `/boot` and a detached LUKS2 header on an encrypted external drive, see [Qubes with external boot]({{ site.baseurl }}/Qubes-external-boot/). It covers the Heads boot flow and local initramfs maintenance code.
+
 
 Recovery Shell
 ----
