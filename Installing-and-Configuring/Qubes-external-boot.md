@@ -100,7 +100,7 @@ Once the root volume is open, it no longer needs the USB drive to read its heade
 
 ## Code and installed components
 
-I have included the four installed source files in the [code appendix]({{ site.baseurl }}/Qubes-external-boot-code/), with my four UUID/PARTUUID values replaced by placeholders and the status and error messages translated into English. These are the files for review; they need adaptation before use on another installation.
+I have included the four source files in the [code appendix]({{ site.baseurl }}/Qubes-external-boot-code/), with my four UUID/PARTUUID values replaced by placeholders and the status and error messages translated into English. The appendix also includes the review changes described below, which have been tested locally with dummy data and are not yet installed on my laptop. These are the files for review; they need adaptation before use on another installation.
 
 | File in the package | Installed location | Role |
 | --- | --- | --- |
@@ -177,14 +177,16 @@ The local command names are `datashur-maint prepare` and `datashur-maint finish`
 On my configured installation, this is the command sequence, with the current HEADER device left as a placeholder:
 
 ```text
-sudo mount /boot
-sudo datashur-maint prepare <CURRENT_HEADER_BLOCK_DEVICE>
-sudo qubes-dom0-update
-sudo datashur-maint finish
+sudo mount /boot && \
+sudo datashur-maint prepare <CURRENT_HEADER_BLOCK_DEVICE> && \
+sudo qubes-dom0-update && \
+sudo datashur-maint finish && \
 sudo umount /boot
 ```
 
 The device attachment happens before these commands, and detachment happens after the successful unmount. The placeholder must be replaced with the verified current HEADER device. `finish` follows a successful update; it is not a way to turn an update error into success. The Qubes GUI updater can also be used for the update step.
+
+The chain stops at the first failure, including a failed mount. If `prepare` or the updater fails, it does not run `finish` or unmount `/boot`. I leave the drive attached and inspect the error before deciding how to recover; I do not proceed with cleanup or reboot as if the update had succeeded.
 
 The external drive and its backend qube must remain available until the writes and unmount are complete. If an update fails or USB disappears, `finish` does not repair the boot image: it only unmounts the script's temporary RAM filesystem. It neither unmounts `/boot` nor certifies physical RAM erasure.
 
@@ -192,7 +194,9 @@ The external drive and its backend qube must remain available until the writes a
 
 The local script has separate `candidate` and `activate` operations for a selected installed kernel. These are useful when rebuilding existing images, for example after an external-header change. They are not additional steps required after every normal update.
 
-`candidate` constructs the image in RAM. It extracts the embedded header and `crypttab`, compares them with the expected contents, and checks for the required dracut modules. Only after those checks succeed does it record the candidate SHA-256. `activate` checks that hash, repeats the image verification, changes directory into the mounted `/boot`, rechecks the mount and requires an existing destination image. It copies the candidate to a temporary file on that filesystem, compares and synchronizes it, then renames it over the existing image and synchronizes again. It does not create an automatic backup.
+`candidate` constructs the image in RAM. It extracts the embedded header and `crypttab`, compares them with the expected contents, and checks for the required dracut modules. Only after those checks succeed does it record the candidate SHA-256. `activate` checks that hash, repeats the image verification, changes directory into the mounted `/boot`, rechecks the mount and requires an existing destination image. It copies the candidate to a temporary file on that filesystem, compares it with the RAM candidate and checks its SHA-256 against the hash captured before image verification. Only then does it synchronize the copy, rename it over the existing image and synchronize again. It does not create an automatic backup.
+
+In this revision, `prepare`, `candidate`, `activate` and `finish` hold the same exclusive lock for the duration of each command. A second invocation stops with an error instead of sharing or removing a workspace that is in use. The lock uses `flock` and stays at `/run/datashur-maint.lock`, outside the workspace removed by `finish`; the file is not deleted when the command ends. This coordinates `datashur-maint` invocations, not the separate Qubes updater or a direct `dracut` command. Those operations must still be run separately from manual maintenance commands.
 
 This extraction/comparison/module verification is specific to the explicit candidate/activate path. Ordinary package updates run the module's build-time guards, not the script's full `verify_image` routine.
 

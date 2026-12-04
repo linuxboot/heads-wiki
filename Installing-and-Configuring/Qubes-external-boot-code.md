@@ -9,7 +9,7 @@ nav_order: 1
 
 # Maintenance code for my Qubes/Heads external boot setup
 
-These are the four installed files from the maintenance package described in the [setup guide]({{ site.baseurl }}/Qubes-external-boot/). I have replaced my four UUID/PARTUUID values in `common.sh` with quoted placeholders. I have also translated the status and error messages into English. The command logic and file paths are unchanged. No header, initramfs image, DUK or private key is included.
+These are the four source files from the maintenance package described in the [setup guide]({{ site.baseurl }}/Qubes-external-boot/), with two code changes added during review: an exclusive lock for maintenance commands and a checksum check of the temporary USB copy before activation. These changes have been tested locally with dummy data, but are not yet installed on my laptop. I have replaced my four UUID/PARTUUID values in `common.sh` with quoted placeholders and translated the status and error messages into English. No header, initramfs image, DUK or private key is included.
 
 I am sharing these files for review. They are not a ready-to-run installer: using them on another machine also requires checking the storage layout, dracut and kernel-install behavior, mounts and recovery procedure.
 
@@ -197,6 +197,16 @@ verify_image() {
 }
 
 ds_host
+# Keep one lock file outside the workspace, including across prepare/finish.
+# Do not remove it: all invocations must lock the same inode.
+ds_lock=/run/datashur-maint.lock
+[[ ! -L $ds_lock && ( ! -e $ds_lock || -f $ds_lock ) ]] || {
+    ds_error 'Invalid maintenance lock file.'; exit 1;
+}
+exec {ds_lock_fd}>>"$ds_lock"
+flock -n "$ds_lock_fd" || {
+    ds_error 'Another datashur-maint operation is already running.'; exit 1;
+}
 case "${1:-}" in
     prepare)
         [[ $# == 2 ]] || { ds_error 'Usage: datashur-maint prepare /dev/xvdi'; exit 1; }
@@ -252,7 +262,12 @@ case "${1:-}" in
         [[ -f $DS_RAM/verified-$ds_k.sha256 && ! -L $DS_RAM/verified-$ds_k.sha256 ]] || {
             ds_error 'No verified rebuild found: run candidate.'; exit 1;
         }
-        sha256sum --status -c "$DS_RAM/verified-$ds_k.sha256"
+        read -r ds_expected_hash ds_recorded_image < "$DS_RAM/verified-$ds_k.sha256"
+        [[ $ds_expected_hash =~ ^[a-f0-9]{64}$ &&
+           $ds_recorded_image == "$DS_RAM/prova-$ds_k.img" ]] || {
+            ds_error 'Invalid candidate checksum record: run candidate again.'; exit 1;
+        }
+        printf '%s  %s\n' "$ds_expected_hash" "$ds_recorded_image" | sha256sum --status -c -
         verify_image "$ds_k"
         # Keep the working directory on the mounted USB. No fallback to the
         # underlying /boot directory if a normal unmount is attempted.
@@ -267,6 +282,7 @@ case "${1:-}" in
         cat "$DS_RAM/prova-$ds_k.img" > "$ds_new"
         chmod 600 "$ds_new"
         cmp -s "$DS_RAM/prova-$ds_k.img" "$ds_new"
+        printf '%s  %s\n' "$ds_expected_hash" "$ds_new" | sha256sum --status -c -
         sync -f "$ds_new"
         mv -fT -- "$ds_new" "$ds_destination"
         sync -f .
