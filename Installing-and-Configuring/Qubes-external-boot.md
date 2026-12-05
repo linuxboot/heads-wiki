@@ -100,7 +100,7 @@ Once the root volume is open, it no longer needs the USB drive to read its heade
 
 ## Code and installed components
 
-I have included the four source files in the [code appendix]({{ site.baseurl }}/Qubes-external-boot-code/), with my four UUID/PARTUUID values replaced by placeholders and the status and error messages translated into English. The appendix also includes the review changes described below, which have been tested locally with dummy data and are not yet installed on my laptop. These are the files for review; they need adaptation before use on another installation.
+I have included the four source files in the [code appendix]({{ site.baseurl }}/Qubes-external-boot-code/), with my four UUID/PARTUUID values replaced by placeholders and the status and error messages translated into English. The appendix also includes the review changes described below, which were tested locally with dummy data and have since been installed and tested on my V560TU with Qubes kernel `6.18.64-1.qubes.fc41.x86_64` as part of R6. The current implementation is being reviewed in [Heads PR #2275](https://github.com/linuxboot/heads/pull/2275). These are the files for review; they need adaptation before use on another installation.
 
 | File in the package | Installed location | Role |
 | --- | --- | --- |

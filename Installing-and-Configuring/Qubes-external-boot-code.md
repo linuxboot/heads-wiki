@@ -9,7 +9,7 @@ nav_order: 1
 
 # Maintenance code for my Qubes/Heads external boot setup
 
-These are the four source files from the maintenance package described in the [setup guide]({{ site.baseurl }}/Qubes-external-boot/), with two code changes added during review: an exclusive lock for maintenance commands and a checksum check of the temporary USB copy before activation. These changes have been tested locally with dummy data, but are not yet installed on my laptop. I have replaced my four UUID/PARTUUID values in `common.sh` with quoted placeholders and translated the status and error messages into English. No header, initramfs image, DUK or private key is included.
+These are the four source files from the maintenance package described in the [setup guide]({{ site.baseurl }}/Qubes-external-boot/), with the review changes for maintenance locking, the checksum check of the temporary USB copy before activation, and the dracut configuration. These changes were tested locally with dummy data and have since been installed and tested on my V560TU with Qubes kernel `6.18.64-1.qubes.fc41.x86_64` as part of R6. I have replaced my four UUID/PARTUUID values in `common.sh` with quoted placeholders and translated the status and error messages into English. No header, initramfs image, DUK or private key is included.
 
 I am sharing these files for review. They are not a ready-to-run installer: using them on another machine also requires checking the storage layout, dracut and kernel-install behavior, mounts and recovery procedure.
 
@@ -340,6 +340,6 @@ for _datashur_item in ${install_items[*]}; do
         _datashur_keep+=" $_datashur_item "
     fi
 done
-install_items="$_datashur_keep "
+install_items=("$_datashur_keep ")
 unset _datashur_keep _datashur_item
 ```
